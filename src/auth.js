@@ -6,6 +6,12 @@ const response=(v,status=200,headers={})=>new Response(JSON.stringify(v),{status
 const bad=(s,status=400)=>response({error:s},status), cookie=(v,age)=>`trace_session=${v}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${age}`;
 const future=ms=>new Date(Date.now()+ms).toISOString(), valid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{3,40}$/.test(s);
 async function createSession(db,id,passwordHash){const token=randomToken();const result=await db.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) SELECT ?,u.id,? FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=? AND u.password_hash=? AND u.active=1 AND (c.access_mode='managed' OR c.trial_ends_at>?)").bind(await sha(token),future(604800000),id,passwordHash,new Date().toISOString()).run();return result.meta.changes?token:null}
+export async function issueReylexSession(db,companyId,userId){
+ // Gate the insert itself so a disabled or expired membership never receives a session.
+ const token=randomToken();
+ const result=await db.prepare("INSERT INTO sessions(id_hash,user_id,expires_at) SELECT ?,u.id,? FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=? AND u.company_id=? AND u.active=1 AND (c.access_mode='managed' OR c.trial_ends_at>?)").bind(await sha(token),future(1800000),userId,companyId,new Date().toISOString()).run();
+ return result.meta.changes?cookie(token,1800):null;
+}
 export async function handleAuth({request,env,params}){const db=env.DB;if(!db)return bad('D1 binding DB is missing',503);const action=(params.path||[]).join('/'),method=request.method,origin=new URL(request.url).origin;if(method==='POST'&&request.headers.get('Origin')&&request.headers.get('Origin')!==origin)return bad('Invalid origin',403);
 try{
 if(action==='me'&&method==='GET'){const token=request.headers.get('Cookie')?.match(/(?:^|;\s*)trace_session=([^;]+)/)?.[1];if(!token)return response({user:null});const user=await db.prepare('SELECT u.id,u.company_id,u.username,u.email,c.trial_ends_at,c.access_mode FROM sessions s JOIN users u ON s.user_id=u.id JOIN companies c ON c.id=u.company_id WHERE s.id_hash=? AND s.expires_at>? AND u.active=1 AND (c.access_mode=\'managed\' OR c.trial_ends_at>?)').bind(await sha(token),new Date().toISOString(),new Date().toISOString()).first();return response({user:user||null})}

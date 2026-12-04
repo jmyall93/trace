@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { handleAuth } from './auth.js';
+import { handleReylexIdentity } from './reylex-id.js';
 import { handleCompanyHq } from './company-hq.js';
 
 // Only a same-account Cloudflare Service Binding targets this entrypoint.
@@ -11,6 +12,7 @@ export class CompanyHQ extends WorkerEntrypoint {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/reylex/')) return handleReylexIdentity(request,env);
     if (url.pathname.startsWith('/api/auth/')) {
       const path = url.pathname.slice('/api/auth/'.length).split('/').filter(Boolean);
       return handleAuth({request, env, params:{path}});
