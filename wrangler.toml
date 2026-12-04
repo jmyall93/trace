@@ -14,3 +14,8 @@ database_id = "6e209d3b-52f9-47f8-b16d-2cfa4f20fdab"
 
 [observability]
 enabled = true
+
+[[services]]
+binding = "REYLEX_ID"
+service = "reylex-id"
+entrypoint = "TraceIdentity"
