@@ -1,4 +1,12 @@
+import { WorkerEntrypoint } from 'cloudflare:workers';
 import { handleAuth } from './auth.js';
+import { handleCompanyHq } from './company-hq.js';
+
+// Only a same-account Cloudflare Service Binding targets this entrypoint.
+// Public HTTP continues to use the default export, with no HQ routes.
+export class CompanyHQ extends WorkerEntrypoint {
+  fetch(request) { return handleCompanyHq(request, this.env); }
+}
 
 export default {
   async fetch(request, env, ctx) {
