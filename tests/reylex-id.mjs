@@ -38,6 +38,10 @@ const status=async(expected,p)=>{const a=await p;assert.equal(a.status,expected)
 const cookieName='__Host-trace_reylex_pkce';
 const verifierFrom=res=>res.headers.getSetCookie()[0].split(';')[0].slice(cookieName.length+1);
 const secure=c=>{assert.match(c,/\bHttpOnly\b/);assert.match(c,/\bSecure\b/);assert.match(c,/SameSite=Lax/);assert.match(c,/Path=\//);assert.doesNotMatch(c,/Domain=/i)};
+assert.deepEqual(await (await status(200,handleReylexIdentity(request('/api/reylex/status'),{DB:db}))).json(),{enabled:false});
+const ready=await status(200,dispatch('/api/reylex/status'));
+assert.equal(ready.headers.get('Cache-Control'),'no-store');
+assert.deepEqual(await ready.json(),{enabled:true});
 await status(404,handleReylexIdentity(request('/api/reylex/start'),{DB:db}));
 await status(404,dispatch('/api/reylex/start',{},'POST'));
 await status(404,dispatch('/api/reylex/other'));

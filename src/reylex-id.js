@@ -31,8 +31,13 @@ function callbackFailure(status){
 
 export async function handleReylexIdentity(request,env){
  // Supplying the private binding is the feature activation; prod has no binding.
- if(typeof env.REYLEX_ID?.fetch!=='function'||!env.DB||request.method!=='GET')return unavailable();
+ const enabled=typeof env.REYLEX_ID?.fetch==='function'&&Boolean(env.DB);
+ if(request.method!=='GET')return unavailable();
  const url=new URL(request.url);
+ if(url.pathname==='/api/reylex/status'){
+  return new Response(JSON.stringify({enabled}),{headers:{...Object.fromEntries(noCache()),'Content-Type':'application/json; charset=utf-8'}});
+ }
+ if(!enabled)return unavailable();
  if(url.pathname==='/api/reylex/start'){
   const verifier=randomToken();
   const dest=new URL(LAUNCH);
